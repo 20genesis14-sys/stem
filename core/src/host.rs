@@ -1206,15 +1206,8 @@ impl Host {
     fn locations(&mut self, method: &str, a: &Value) -> HostResult {
         let targets = self.targets(a)?;
         let mut rows = Vec::new();
-        let mut errors = Vec::new();
         for (lang, path, pos) in targets {
-            let found = match self.lsp_locations(method, lang, &path, &pos) {
-                Ok(found) => found,
-                Err(e) => {
-                    errors.push(e);
-                    Vec::new()
-                }
-            };
+            let found = self.lsp_locations(method, lang, &path, &pos).unwrap_or_default();
             if !found.is_empty() {
                 rows.extend(found);
                 continue;
@@ -1235,9 +1228,6 @@ impl Host {
             rows.push(json!({"file": self.rel(&path), "line": line + 1, "text": text}));
         }
         dedup(&mut rows);
-        if rows.is_empty() && !errors.is_empty() {
-            return Err(errors.join("; "));
-        }
         Ok(json!(rows))
     }
 
@@ -1256,16 +1246,9 @@ impl Host {
         let targets = self.targets(a)?;
         let several = targets.len() > 1;
         let mut rows = Vec::new();
-        let mut errors = Vec::new();
         for (lang, path, pos) in targets {
             let of = format!("{}:{}", self.rel(&path), pos["line"].as_u64().unwrap_or(0) + 1);
-            let mut got = match self.lsp_refs(lang, &path, &pos) {
-                Ok(got) => got,
-                Err(e) => {
-                    errors.push(e);
-                    Vec::new()
-                }
-            };
+            let mut got = self.lsp_refs(lang, &path, &pos).unwrap_or_default();
             if got.is_empty() {
                 got = word_at(&path, &pos).map(|w| self.facts_refs(&w)).unwrap_or_default();
             }
@@ -1277,9 +1260,6 @@ impl Host {
             rows.extend(got);
         }
         dedup(&mut rows);
-        if rows.is_empty() && !errors.is_empty() {
-            return Err(errors.join("; "));
-        }
         Ok(json!(rows))
     }
 
@@ -1316,24 +1296,14 @@ impl Host {
     fn callers(&mut self, a: &Value) -> HostResult {
         let targets = self.targets(a)?;
         let mut rows = Vec::new();
-        let mut errors = Vec::new();
         for (lang, path, pos) in targets {
-            let mut got = match self.lsp_callers(lang, &path, &pos) {
-                Ok(got) => got,
-                Err(e) => {
-                    errors.push(e);
-                    Vec::new()
-                }
-            };
+            let mut got = self.lsp_callers(lang, &path, &pos).unwrap_or_default();
             if got.is_empty() {
                 got = word_at(&path, &pos).map(|w| self.facts_callers(&w)).unwrap_or_default();
             }
             rows.extend(got);
         }
         dedup(&mut rows);
-        if rows.is_empty() && !errors.is_empty() {
-            return Err(errors.join("; "));
-        }
         Ok(json!(rows))
     }
 
@@ -1463,14 +1433,10 @@ impl Host {
         let query = a["query"].as_str().unwrap_or("");
         let spaces: Vec<(Lang, PathBuf)> = self.project.roots.iter().take(8).map(|(l, r, _)| (*l, r.clone())).collect();
         let mut rows = Vec::new();
-        let mut errors = Vec::new();
         for (lang, space) in spaces {
             let server = match self.server_for(lang, &space) {
                 Ok(s) => s,
-                Err(e) => {
-                    errors.push(e);
-                    continue;
-                }
+                Err(_) => continue
             };
             let Ok(result) = server.request("workspace/symbol", json!({"query": query}), Duration::from_secs(30)) else {
                 continue;
@@ -1493,9 +1459,6 @@ impl Host {
             for row in self.facts_query("select file, line, name, kind from symbols where name like ?1 order by file, line limit 200", &[like]) {
                 rows.push(json!({"file": row["file"], "line": row["line"], "text": row["name"], "kind": row["kind"], "from": "facts"}));
             }
-        }
-        if rows.is_empty() && !errors.is_empty() {
-            return Err(errors.join("; "));
         }
         Ok(json!(rows))
     }
