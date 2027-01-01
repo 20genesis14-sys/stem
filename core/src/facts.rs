@@ -117,7 +117,7 @@ impl Facts {
         db.execute_batch(SCHEMA).map_err(|e| format!("fact store schema: {e}"))?;
         let version: Option<String> = db.query_row("select value from meta where key = 'facts_version'", [], |r| r.get(0)).ok();
         if version.as_deref() != Some(FACTS_VERSION) {
-            db.execute_batch("delete from files; delete from symbols; delete from refs;").map_err(|e| e.to_string())?;
+            db.execute_batch("delete from files; delete from symbols; delete from refs; delete from meta where key = 'scan_done' or key = 'head';").map_err(|e| e.to_string())?;
             db.execute("insert or replace into meta values ('facts_version', ?1)", [FACTS_VERSION]).map_err(|e| e.to_string())?;
         }
         Ok(Facts { db, root: root.to_path_buf(), fresh_at: None })
