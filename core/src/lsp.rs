@@ -282,7 +282,11 @@ impl Server {
             Err(_) => {
                 self.shared.lock().unwrap().pending.remove(&id);
                 let _ = self.notify("$/cancelRequest", json!({"id": id}));
-                Err(format!("{} did not answer {method} within {} s", self.name, timeout.as_secs()))
+                Err(format!(
+                    "{} did not answer {method} within {} s (the project may still be loading, or has no project file the server can open)",
+                    self.name,
+                    timeout.as_secs()
+                ))
             }
         }
     }

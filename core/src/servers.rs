@@ -197,25 +197,32 @@ pub fn find(lang: Lang, root: &Path) -> Result<ServerSpec, String> {
         Lang::C => from_path("clangd", &[], "install clangd"),
         Lang::Lua => from_path("lua-language-server", &[], "install lua-language-server"),
         Lang::Zig => from_path("zls", &[], "install zls"),
-        Lang::CSharp => csharp(),
+        Lang::CSharp => csharp(root),
     }
 }
 
-fn csharp() -> Result<ServerSpec, String> {
-    let spec = |command: PathBuf, source: String| ServerSpec {
-        name: "csharp-ls".into(),
-        command,
-        args: vec!["server".into(), "--stdio".into()],
-        source,
+fn csharp(root: &Path) -> Result<ServerSpec, String> {
+    let on_path_or = |name: &str, fallback: Option<PathBuf>| on_path(name).or_else(|| fallback.filter(|p| p.is_file()));
+    let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(PathBuf::from);
+    let roslyn = on_path_or("roslyn-language-server", home.as_ref().map(|h| h.join(".local").join("bin").join(exe("roslyn-language-server"))));
+    let csharp_ls = on_path_or("csharp-ls", home.as_ref().map(|h| h.join(".dotnet").join("tools").join(exe("csharp-ls"))));
+    let (command, source, args) = match (roslyn, csharp_ls) {
+        (Some(found), _) => (found, "found roslyn-language-server".to_string(), vec!["--stdio".to_string(), "--autoLoadProjects".to_string()]),
+        (None, Some(found)) => (found, "found csharp-ls".to_string(), vec!["server".to_string(), "--stdio".to_string()]),
+        (None, None) => {
+            return Err("no C# language server found; install roslyn-language-server or run dotnet tool install --global csharp-ls".into());
+        }
     };
-    if let Some(found) = on_path("csharp-ls") {
-        return Ok(spec(found, "found on PATH".into()));
+    if !is_dotnet_dir(root) {
+        return Err(format!(
+            "the C# language server needs a .csproj or .sln to load and {} has none; C# facts still work, LSP does not",
+            root.display()
+        ));
     }
-    let tools = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(|h| PathBuf::from(h).join(".dotnet").join("tools"));
-    if let Some(found) = tools.map(|d| d.join(exe("csharp-ls"))).filter(|p| p.is_file()) {
-        return Ok(spec(found, "found in ~/.dotnet/tools".into()));
+    if on_path("dotnet").is_none() {
+        return Err("no dotnet found on PATH; the C# language server needs the .NET SDK".into());
     }
-    Err("no csharp-ls found; install it with dotnet tool install --global csharp-ls".into())
+    Ok(ServerSpec { name: Path::new(&command).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "csharp".into()), command, args, source })
 }
 
 fn from_path(name: &str, args: &[&str], hint: &str) -> Result<ServerSpec, String> {

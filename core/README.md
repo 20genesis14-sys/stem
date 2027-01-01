@@ -145,7 +145,7 @@ The request is always in the same order and byte-stable: tools, system prompt, t
 
 ## Monorepos
 
-Each language gets a server per sub-project root: the topmost `package.json`/`tsconfig.json` for TypeScript, `go.work` or the nearest `go.mod` for Go, the topmost `Cargo.toml` for Rust, the nearest `pyproject.toml`/`setup.py` for Python, `compile_commands.json` or the top `CMakeLists.txt` for C and C++, the topmost directory holding a `.sln`/`.csproj` for C#. A question about a file goes to the server for that file's root; a question by name goes to the roots where the name appears.
+Each language gets a server per sub-project root: the topmost `package.json`/`tsconfig.json` for TypeScript, `go.work` or the nearest `go.mod` for Go, the topmost `Cargo.toml` for Rust, the nearest `pyproject.toml`/`setup.py` for Python, `compile_commands.json` or the top `CMakeLists.txt` for C and C++, the topmost directory holding a `.sln`/`.csproj` for C# (the C# server is `roslyn-language-server --stdio --autoLoadProjects` when installed, `csharp-ls` otherwise; a root with no project file fails before the server starts). A question about a file goes to the server for that file's root; a question by name goes to the roots where the name appears.
 
 ## Models and providers, on demand
 
@@ -182,7 +182,7 @@ A graft is one JSON file in `~/.stem/grafts/`. Grafts a project ships are not lo
 | `agent.rs` | the loop, the system prompt, script results, context pruning, the event log per turn |
 | `sandbox.rs`, `prelude.js` | QuickJS: one native bridge, `$` built in JS on top of it |
 | `host.rs` | every `$` function |
-| `lsp.rs`, `servers.rs` | language server client; finds or downloads tsgo, ty and rust-analyzer, uses gopls, clangd, lua-language-server, zls, csharp-ls when installed |
+| `lsp.rs`, `servers.rs` | language server client; finds or downloads tsgo, ty and rust-analyzer, uses gopls, clangd, lua-language-server, zls, roslyn-language-server or csharp-ls when installed; refuses a C# root with no `.csproj`/`.sln` before starting the C# server |
 | `project.rs` | runner and commands from lockfiles and manifests, npm/npx rewritten to the project's runner |
 | `events.rs` | `sessions/<time>.jsonl` in the project's Stem folder |
 | `ui.rs` | the growing cell shown while Stem works |
