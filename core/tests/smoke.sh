@@ -62,7 +62,9 @@ fi
 printf 'namespace Shop;\n\npublic record Item(string Sku, int Quantity);\n\npublic sealed class Order\n{\n    public Item? First { get; init; }\n    public int Count() => First is null ? 0 : 1;\n}\n\npublic struct Cents { public long Value; }\n' > src/Order.cs
 git add -A && git commit -qm cs
 [ "$(echo 'return $.sql("select count(*) as n from files where lang = ?", ["csharp"])[0].n' | "$STEM" js)" = "1" ] && pass "csharp files are indexed by tree-sitter" || fail "csharp files"
-[ "$(echo 'return $.sql("select count(*) as n from symbols where file = ? and kind = ?", ["src/Order.cs", "class"])[0].n' | "$STEM" js)" = "3" ] && pass "csharp record/class/struct are class symbols" || fail "csharp class symbols"
+[ "$(echo 'return $.sql("select count(*) as n from symbols where file = ? and kind = ?", ["src/Order.cs", "record"])[0].n' | "$STEM" js)" = "1" ] && pass "csharp records are record symbols" || fail "csharp record symbols"
+[ "$(echo 'return $.sql("select count(*) as n from symbols where file = ? and kind = ?", ["src/Order.cs", "struct"])[0].n' | "$STEM" js)" = "1" ] && pass "csharp structs are struct symbols" || fail "csharp struct symbols"
+[ "$(echo 'return $.sql("select count(*) as n from symbols where file = ? and kind = ?", ["src/Order.cs", "class"])[0].n' | "$STEM" js)" = "1" ] && pass "csharp classes are class symbols" || fail "csharp class symbols"
 [ "$(echo 'return $.sql("select count(*) as n from symbols where file = ? and name = ? and kind = ?", ["src/Order.cs", "Count", "method"])[0].n' | "$STEM" js)" = "1" ] && pass "csharp methods are symbols" || fail "csharp method symbols"
 [ "$(echo 'return $.sql("select count(*) as n from symbols where file = ? and kind = ?", ["src/Order.cs", "property"])[0].n' | "$STEM" js)" = "1" ] && pass "csharp properties are symbols" || fail "csharp property symbols"
 [ "$(echo 'return $.sql("select group_concat(name) as s from symbols where file = ? and kind = ?", ["src/Order.cs", "module"])[0].s' | "$STEM" js)" = "Shop" ] && pass "csharp namespaces are module symbols" || fail "csharp namespace symbols"

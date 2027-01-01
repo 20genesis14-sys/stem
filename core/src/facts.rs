@@ -42,6 +42,10 @@ struct Parsed {
 
 const GRAMMARS: [&str; 7] = ["typescript", "tsx", "javascript", "rust", "python", "go", "csharp"];
 
+const CSHARP_TAGS: &str = include_str!("csharp_tags.scm");
+
+const FACTS_VERSION: &str = "2";
+
 static CONFIGS: [OnceLock<Option<TagsConfiguration>>; GRAMMARS.len()] = [const { OnceLock::new() }; GRAMMARS.len()];
 
 fn compile(grammar: &str) -> Option<TagsConfiguration> {
@@ -53,7 +57,7 @@ fn compile(grammar: &str) -> Option<TagsConfiguration> {
         "rust" => TagsConfiguration::new(tree_sitter_rust::LANGUAGE.into(), tree_sitter_rust::TAGS_QUERY, ""),
         "python" => TagsConfiguration::new(tree_sitter_python::LANGUAGE.into(), tree_sitter_python::TAGS_QUERY, ""),
         "go" => TagsConfiguration::new(tree_sitter_go::LANGUAGE.into(), tree_sitter_go::TAGS_QUERY, ""),
-        "csharp" => TagsConfiguration::new(tree_sitter_c_sharp::LANGUAGE.into(), tree_sitter_c_sharp::TAGS_QUERY, tree_sitter_c_sharp::LOCALS_QUERY),
+        "csharp" => TagsConfiguration::new(tree_sitter_c_sharp::LANGUAGE.into(), CSHARP_TAGS, tree_sitter_c_sharp::LOCALS_QUERY),
         _ => return None,
     }
     .ok()
@@ -111,6 +115,11 @@ impl Facts {
         let db = Connection::open(dir.join("facts.db")).map_err(|e| format!("fact store: {e}"))?;
         db.execute_batch("pragma journal_mode = wal; pragma synchronous = normal;").map_err(|e| e.to_string())?;
         db.execute_batch(SCHEMA).map_err(|e| format!("fact store schema: {e}"))?;
+        let version: Option<String> = db.query_row("select value from meta where key = 'facts_version'", [], |r| r.get(0)).ok();
+        if version.as_deref() != Some(FACTS_VERSION) {
+            db.execute_batch("delete from files; delete from symbols; delete from refs;").map_err(|e| e.to_string())?;
+            db.execute("insert or replace into meta values ('facts_version', ?1)", [FACTS_VERSION]).map_err(|e| e.to_string())?;
+        }
         Ok(Facts { db, root: root.to_path_buf(), fresh_at: None })
     }
 
